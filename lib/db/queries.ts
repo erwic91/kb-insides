@@ -12,6 +12,7 @@ import { getAdjustmentSums } from "./adjustments";
 import { computeBidAdvice, type BidAdvice } from "../compute/bidadvisor";
 import { START_BUDGET } from "../compute/constants";
 import { pickMvAnchorDay } from "../compute/mvAnchor";
+import { currentSnapshotRows, normalizeEmptySquad } from "../compute/currentSnapshots";
 import type { Direction } from "../ingest/transfers";
 import { ensureToken } from "../kickbase/session";
 import { fetchPlayerMarketValue } from "../kickbase/endpoints";
@@ -175,15 +176,20 @@ export async function isManagerHidden(leagueId: string, managerId: string): Prom
  * Kaderwert-Veränderung zum Vortag je Manager (in %). Aus manager_tv_daily:
  * die zwei jüngsten Kalendertage vergleichen. Null, solange < 2 Tage vorliegen.
  */
-async function getTeamValueDeltas(leagueId: string): Promise<Map<string, number>> {
+async function getTeamValueDeltas(
+  leagueId: string,
+  sinceDate?: string | null,
+): Promise<Map<string, number>> {
   const supabase = await getReadClient();
   const out = new Map<string, number>();
   if (!supabase) return out;
+  // Nie über einen Liga-Reset hinweg vergleichen (sonst „−100 %" am Tag danach).
   const data = await fetchAllRows<Record<string, unknown>>((from, to) =>
     supabase
       .from("manager_tv_daily")
       .select("manager_id, snap_date, team_value")
       .eq("league_id", leagueId)
+      .gte("snap_date", sinceDate ?? "0001-01-01")
       .order("snap_date", { ascending: false })
       .order("manager_id", { ascending: true })
       .range(from, to),
@@ -220,7 +226,10 @@ interface PrevMetric {
   cash: number | null;
   points: number | null;
 }
-async function getPrevManagerMetrics(leagueId: string): Promise<Map<string, PrevMetric>> {
+async function getPrevManagerMetrics(
+  leagueId: string,
+  sinceDate?: string | null,
+): Promise<Map<string, PrevMetric>> {
   const supabase = await getReadClient();
   const out = new Map<string, PrevMetric>();
   if (!supabase) return out;
@@ -230,6 +239,7 @@ async function getPrevManagerMetrics(leagueId: string): Promise<Map<string, Prev
       .from("manager_tv_daily")
       .select("manager_id, snap_date, team_value, cash, points")
       .eq("league_id", leagueId)
+      .gte("snap_date", sinceDate ?? "0001-01-01")
       .lt("snap_date", today)
       .order("snap_date", { ascending: false })
       .order("manager_id", { ascending: true })
@@ -526,12 +536,18 @@ export async function getManagerTable(
   const day = await getLatestDay(league.id);
   if (day == null) return { day: null, rows: [], hidden: [] };
 
-  const { data, error } = await supabase
+  const { data: rawSnaps, error } = await supabase
     .from("manager_snapshots")
-    .select("manager_id, team_value, points, streak, squad_size, points_series")
+    .select("manager_id, team_value, points, streak, squad_size, points_series, ts")
     .eq("league_id", league.id)
     .eq("day", day);
-  if (error || !data) return { day, rows: [], hidden: [] };
+  if (error || !rawSnaps) return { day, rows: [], hidden: [] };
+  // Nur Manager, die aktuell in der Liga sind (ehemalige Mitglieder nach einem
+  // Reset ausblenden); leerer Kader nach dem Reset = 0 € Kaderwert, 0 Punkte.
+  const data = currentSnapshotRows(rawSnaps, league.trackingSince).map((s) => {
+    const n = normalizeEmptySquad(s);
+    return { ...s, team_value: n.teamValue, points: n.points };
+  });
 
   // Manager separat laden und im Code mergen (robuster als PostgREST-Embed
   // über den zusammengesetzten FK).
@@ -545,6 +561,7 @@ export async function getManagerTable(
   }
 
   const transfers = await getTransfersByManager(league.id);
+  const resetDate = league.trackingSince ? league.trackingSince.slice(0, 10) : null;
   // „Ich" + exakter Kontostand kommen jetzt pro Nutzer aus league_access /
   // user_budget (nicht mehr aus managers.is_me / snapshots.cash_actual).
   const [myAccess, myBudget, adjustments, tvDeltas, hiddenIds, prevMetrics, mvGrowth] =
@@ -552,9 +569,9 @@ export async function getManagerTable(
       getMyAccess(),
       getMyBudget(league.id),
       getAdjustmentSums(league.id),
-      getTeamValueDeltas(league.id),
+      getTeamValueDeltas(league.id, resetDate),
       getHiddenManagerIds(league.id),
-      getPrevManagerMetrics(league.id),
+      getPrevManagerMetrics(league.id, resetDate),
       getSquadMvGrowth(league.id),
     ]);
   const myCashActual = myBudget.get(day) ?? null;
@@ -745,13 +762,17 @@ export async function getManagerDetail(
     // Saisonwechsel der veraltete Vorsaison-Spieltag als „aktuell".
     .order("ts", { ascending: true });
 
-  const history = (snaps ?? []).map((s) => ({
-    day: s.day as number,
-    teamValue: (s.team_value as number) ?? null,
-    points: (s.points as number) ?? null,
-    streak: (s.streak as number) ?? null,
-    squadSize: (s.squad_size as number) ?? null,
-  }));
+  const history = (snaps ?? []).map((s) => {
+    // Leerer Kader (nach Reset liefert Kickbase null) = 0 € Kaderwert, 0 Punkte.
+    const n = normalizeEmptySquad(s);
+    return {
+      day: s.day as number,
+      teamValue: n.teamValue,
+      points: n.points,
+      streak: (s.streak as number) ?? null,
+      squadSize: (s.squad_size as number) ?? null,
+    };
+  });
   const latest = history.length > 0 ? history[history.length - 1] : null;
 
   // „Ich" pro Nutzer (league_access); exakter Kontostand aus user_budget.

@@ -2,6 +2,7 @@ import { getServiceClient } from "../db/client";
 import { reconstructCash, dropRevertedTransfers } from "../compute/reconstruct";
 import { loginBonusSinceReset } from "../compute/loginBonus";
 import { buildIncomeModel } from "../compute/income";
+import { currentSnapshotRows, normalizeEmptySquad } from "../compute/currentSnapshots";
 import type { Direction } from "./transfers";
 
 /**
@@ -37,12 +38,18 @@ export async function snapshotManagerMetrics(leagueId: string): Promise<void> {
     .maybeSingle();
   const day = dayRow?.day as number | null | undefined;
   if (day == null) return;
-  const { data: snaps } = await supabase
+  const { data: rawSnaps } = await supabase
     .from("manager_snapshots")
-    .select("manager_id, team_value, points")
+    .select("manager_id, team_value, points, squad_size, ts")
     .eq("league_id", leagueId)
     .eq("day", day);
-  if (!snaps || snaps.length === 0) return;
+  if (!rawSnaps || rawSnaps.length === 0) return;
+  // Nur aktuelle Mitglieder (ehemalige nach einem Reset raus); leerer Kader = 0 €.
+  const snaps = currentSnapshotRows(rawSnaps, trackingSince).map((s) => {
+    const n = normalizeEmptySquad(s);
+    return { ...s, team_value: n.teamValue, points: n.points };
+  });
+  if (snaps.length === 0) return;
 
   // Transfers je Manager (owner = Käufer bei buy, sonst Verkäufer). Paginiert —
   // sonst kappt PostgREST bei 1000 Zeilen und die Rekonstruktion wird falsch.

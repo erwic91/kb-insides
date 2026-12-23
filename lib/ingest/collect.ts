@@ -162,6 +162,10 @@ async function collectLeagueWide(
             });
           }
           if (hasTv(sum)) snap.team_value = sum;
+          // Erfolgreich geladener, LEERER Kader (z. B. direkt nach einem Liga-
+          // Reset): Kaderwert ist 0 € — nicht „unbekannt". Kickbase liefert dann
+          // im Ranking null, was den Manager sonst als inaktiv erscheinen ließ.
+          else if (squad.it.length === 0) snap.team_value = 0;
         } catch (e) {
           warn(`squad ${manager.id}: ${(e as Error).message}`);
         }
