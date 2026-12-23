@@ -53,6 +53,8 @@ export function normalizeEmptySquad(s: SnapshotLike): {
   points: number | null;
 } {
   const teamValue = s.team_value ?? (s.squad_size === 0 ? 0 : null);
-  const points = s.points ?? (teamValue != null && s.team_value == null ? 0 : null);
+  // Mit bekanntem Kaderwert ist der Manager im Spiel: fehlende Punkte (Saison-
+  // start, Kickbase liefert null) zählen als 0 — auch wenn schon gekauft wurde.
+  const points = s.points ?? (teamValue != null ? 0 : null);
   return { teamValue, points };
 }

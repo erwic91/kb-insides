@@ -51,10 +51,16 @@ describe("normalizeEmptySquad", () => {
       points: null,
     });
   });
+  it("schon gekauft, noch keine Punkte (Liga 3A, Alain) → Punkte 0", () => {
+    expect(normalizeEmptySquad({ team_value: 25_659_224, points: null, squad_size: 1 })).toEqual({
+      teamValue: 25_659_224,
+      points: 0,
+    });
+  });
   it("vorhandene Werte bleiben unverändert", () => {
-    expect(normalizeEmptySquad({ team_value: 5, points: null, squad_size: 3 })).toEqual({
+    expect(normalizeEmptySquad({ team_value: 5, points: 120, squad_size: 3 })).toEqual({
       teamValue: 5,
-      points: null,
+      points: 120,
     });
   });
 });
