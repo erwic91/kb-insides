@@ -1,6 +1,7 @@
 import { type EmailOtpType } from "@supabase/supabase-js";
 import { type NextRequest, NextResponse } from "next/server";
 import { createSupabaseServerClient } from "../../../lib/supabase/server";
+import { safeNextPath } from "../../../lib/security/redirects";
 
 /**
  * Magic-Link-Ziel. Deckt beide Supabase-E-Mail-Varianten ab:
@@ -13,7 +14,11 @@ export async function GET(request: NextRequest) {
   const code = url.searchParams.get("code");
   const token_hash = url.searchParams.get("token_hash");
   const type = url.searchParams.get("type") as EmailOtpType | null;
-  const next = url.searchParams.get("next") ?? "/connect";
+  // Nur interne Ziele. Der Cookie kommt von der Login-Seite (die E-Mail-Adresse
+  // im Link bleibt so unverändert und passt zur Supabase-Freigabeliste).
+  const next = safeNextPath(
+    url.searchParams.get("next") ?? request.cookies.get("lm_next")?.value,
+  );
 
   const supabase = await createSupabaseServerClient();
 

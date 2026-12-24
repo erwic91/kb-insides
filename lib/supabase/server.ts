@@ -1,5 +1,18 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createServerClient } from "@supabase/ssr";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
+
+/**
+ * Vorgegebener Client für Anfragen OHNE Cookies (Connector: Bearer-Token). So
+ * nutzt der gesamte Read-Layer die Rechte dieses Nutzers, ohne dass jede Abfrage
+ * einen Client durchreichen muss. Gilt nur innerhalb der einen Anfrage.
+ */
+const requestClient = new AsyncLocalStorage<SupabaseClient>();
+
+export function runWithSupabaseClient<T>(client: SupabaseClient, fn: () => Promise<T>): Promise<T> {
+  return requestClient.run(client, fn);
+}
 
 /**
  * Supabase-Client für Server-Komponenten / Route-Handler / Server-Actions.
@@ -7,7 +20,9 @@ import { cookies } from "next/headers";
  * Zugriffe (Phase 2) und um den eingeloggten Nutzer (`auth.getUser()`) zu
  * bestimmen. NICHT der Service-Role-Client — der bleibt in lib/db/client.ts.
  */
-export async function createSupabaseServerClient() {
+export async function createSupabaseServerClient(): Promise<SupabaseClient> {
+  const given = requestClient.getStore();
+  if (given) return given;
   const cookieStore = await cookies();
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,

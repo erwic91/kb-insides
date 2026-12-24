@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { getCurrentUser } from "../../lib/supabase/server";
+import { createSupabaseServerClient, getCurrentUser } from "../../lib/supabase/server";
 import { login } from "../../lib/kickbase/auth";
 import {
   storeConnection,
@@ -80,4 +80,15 @@ export async function disconnectKickbase(): Promise<void> {
   if (!user) redirect("/login");
   await disconnect(user!.id);
   redirect("/connect?ok=disconnected");
+}
+
+/** Entzieht einer verbundenen App (Claude) den Lesezugriff. */
+export async function revokeConnector(formData: FormData): Promise<void> {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  const clientId = String(formData.get("clientId") ?? "");
+  if (!clientId) redirect("/connect");
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.auth.oauth.revokeGrant({ clientId });
+  redirect(error ? "/connect?error=revoke" : "/connect?ok=revoked");
 }

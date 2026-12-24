@@ -186,6 +186,19 @@ plus **externe Ausfälle** (api-football), mit Kickbase-Treffern zuerst.
 Nur für den Admin-Account (`hello@ericwicker.de`): Nutzerverwaltung
 (Premium/Free, Liga-Limits).
 
+### 4.8a Claude-Connector (MCP)
+- Adresse `/api/mcp`, Anmeldung über den OAuth-Server von Supabase, Freigabe-Seite
+  `/oauth/consent`, Widerruf unter „Verbindung".
+- Zwei Werkzeuge, beide **nur lesend**: `meine_ligen`, `liga_uebersicht` (Platz,
+  Punkte, Konto, Kaderwert, Momentum, Maximalgebot, Tabellenspitze). Alle
+  Abfragen laufen mit dem Token des Nutzers, also unter RLS.
+- Ist der Stand älter als 1 Stunde, startet `liga_uebersicht` im Hintergrund einen
+  Abruf für diese eine Liga (höchstens alle 15 Minuten, nicht während des Crons).
+- Zugriff wird nur an `claude.ai`/`claude.com` vergeben. OAuth-Tokens sehen weder
+  `kb_connections` noch `profiles` (Migration 0026).
+- Supabase-Einstellungen: OAuth-Server an, Authorization Path `/oauth/consent`,
+  Dynamic Client Registration an, Site URL = Adresse der App.
+
 ### 4.9 Liga-Einstellungen
 
 Pro Liga: Liga-Typ (`game_mode`), Startbudget, Stichtag, historische Daten

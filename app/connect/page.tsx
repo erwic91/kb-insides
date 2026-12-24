@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getCurrentUser } from "../../lib/supabase/server";
+import { createSupabaseServerClient, getCurrentUser } from "../../lib/supabase/server";
 import {
   getConnectionState,
   getDecryptedTokens,
@@ -10,7 +10,13 @@ import {
 import { fetchLeaguesSelection } from "../../lib/kickbase/endpoints";
 import { parseLeaguesSelection } from "../../lib/ingest/leaguesSelection";
 import { SWITCH_COOLDOWN_DAYS } from "../../lib/compute/leagueBinding";
-import { connectKickbase, selectLeague, removeLeague, disconnectKickbase } from "./actions";
+import {
+  connectKickbase,
+  selectLeague,
+  removeLeague,
+  disconnectKickbase,
+  revokeConnector,
+} from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -25,12 +31,14 @@ const ERRORS: Record<string, string> = {
   noconnection: "Keine Kickbase-Verbindung gefunden.",
   atcap: "Liga-Limit erreicht — entferne zuerst eine Liga.",
   removecooldown: "Entfernen noch gesperrt (7-Tage-Frist).",
+  revoke: "Zugriff konnte nicht entzogen werden — bitte noch einmal versuchen.",
 };
 const OKS: Record<string, string> = {
   connected: "Kickbase verbunden. Wähle jetzt deine Liga(en).",
   activated: "Liga aktiviert.",
   removed: "Liga entfernt.",
   disconnected: "Kickbase getrennt.",
+  revoked: "Zugriff entzogen.",
 };
 
 export default async function ConnectPage({
@@ -88,6 +96,8 @@ export default async function ConnectPage({
       }
     }
   }
+
+  const grants = await getConnectorGrants();
 
   const activatedAt = new Map(userLeagues.map((l) => [l.leagueId, l.activatedAt]));
   const activeCount = userLeagues.length;
@@ -233,8 +243,44 @@ export default async function ConnectPage({
           )}
         </>
       )}
+
+      {grants.length > 0 && (
+        <section className="section">
+          <div className="section-head">
+            <h2>Apps mit Lesezugriff</h2>
+          </div>
+          {grants.map((g) => (
+            <div
+              key={g.id}
+              className="card card-pad"
+              style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 10 }}
+            >
+              <span>
+                <strong>{g.name}</strong>
+                <br />
+                <span className="note">seit {fmt(Date.parse(g.grantedAt))}</span>
+              </span>
+              <form action={revokeConnector}>
+                <input type="hidden" name="clientId" value={g.id} />
+                <button className="btn" type="submit">Zugriff entziehen</button>
+              </form>
+            </div>
+          ))}
+        </section>
+      )}
     </main>
   );
+}
+
+/** Freigegebene Apps (Claude-Connector); leer, solange OAuth nicht aktiv ist. */
+async function getConnectorGrants(): Promise<{ id: string; name: string; grantedAt: string }[]> {
+  try {
+    const supabase = await createSupabaseServerClient();
+    const { data } = await supabase.auth.oauth.listGrants();
+    return (data ?? []).map((g) => ({ id: g.client.id, name: g.client.name, grantedAt: g.granted_at }));
+  } catch {
+    return [];
+  }
 }
 
 /** Nur die Zugangsdaten-Felder (Login) — für die Neu-Verbinden-Card. */

@@ -337,6 +337,19 @@ export async function upsertUserBudget(
   if (error) throw new Error(`user_budget schreiben fehlgeschlagen: ${error.message}`);
 }
 
+/** Zeitpunkt, zu dem der eigene Kontostand zuletzt geholt wurde (ISO). */
+export async function getOwnBudgetUpdatedAt(userId: string, leagueId: string): Promise<string | null> {
+  const { data } = await getServiceClient()
+    .from("user_budget")
+    .select("updated_at")
+    .eq("user_id", userId)
+    .eq("league_id", leagueId)
+    .order("updated_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return (data?.updated_at as string) ?? null;
+}
+
 /**
  * Trennt die Verbindung: kb_connections + league_access des Nutzers löschen.
  * league_switch_lock BLEIBT erhalten (Anti-Umgehung der 7-Tage-Sperre).

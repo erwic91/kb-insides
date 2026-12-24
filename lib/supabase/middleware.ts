@@ -4,11 +4,17 @@ import { NextResponse, type NextRequest } from "next/server";
 /**
  * Erneuert die Supabase-Auth-Session (Cookie-Refresh) UND schützt die App
  * (Phase 2): unangemeldete Besucher werden auf /login umgeleitet. Ausgenommen
- * sind öffentliche Pfade — /login, /auth/* (Magic-Link-Callback/Logout) und
- * /api/* (die per CRON_SECRET geschützt sind, nicht per Nutzer-Session).
+ * sind öffentliche Pfade — /login, /auth/* (Magic-Link-Callback/Logout),
+ * /api/* (per CRON_SECRET, Session oder Bearer-Token selbst geschützt) und
+ * /.well-known/* (Anmelde-Hinweise für den Claude-Connector, ohne Geheimnisse).
  */
 function isPublicPath(path: string): boolean {
-  return path === "/login" || path.startsWith("/auth") || path.startsWith("/api");
+  return (
+    path === "/login" ||
+    path.startsWith("/auth") ||
+    path.startsWith("/api") ||
+    path.startsWith("/.well-known/")
+  );
 }
 
 export async function updateSession(request: NextRequest): Promise<NextResponse> {
@@ -47,7 +53,12 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
 
     if (!user && !isPublicPath(request.nextUrl.pathname)) {
       const url = request.nextUrl.clone();
+      const { pathname, search } = request.nextUrl;
       url.pathname = "/login";
+      // Connector-Freigabe: nach dem Login dorthin zurück (sonst wie bisher).
+      if (pathname === "/oauth/consent") {
+        url.search = new URLSearchParams({ next: pathname + search }).toString();
+      }
       return NextResponse.redirect(url);
     }
 

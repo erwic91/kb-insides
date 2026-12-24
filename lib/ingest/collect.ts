@@ -567,6 +567,12 @@ export async function runCollectForUser(
   return results;
 }
 
+/** Nur den exakten eigenen Kontostand holen (ein Kickbase-Aufruf). */
+export async function refreshOwnBudget(userId: string, leagueId: string, day: number): Promise<void> {
+  const token = await ensureConnectionToken(userId);
+  await collectUserBudget(userId, leagueId, token, day);
+}
+
 /** Gezielter liga-weiter Lauf (CRON_SECRET-Pfad, env-Token, ohne Kontostand). */
 export async function runCollectLeague(leagueId: string): Promise<LeagueIngestResult> {
   const token = await ensureToken();

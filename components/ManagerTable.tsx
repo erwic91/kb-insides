@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { ManagerTableRow } from "../lib/db/queries";
 import { maxBid } from "../lib/compute/reconstruct";
+import { tablePositions } from "../lib/compute/tablePosition";
 import { eur, eurFull, eurSigned, num, pct } from "../lib/format";
 import InfoDot from "./InfoDot";
 
@@ -284,17 +285,7 @@ export default function ManagerTable({
   // Aktueller Tabellenplatz (Saisonpunkte, wie die Kickbase-Tabelle) — als
   // Badge hinter dem Namen, damit er bei jeder Sortierung sichtbar bleibt.
   // Punktgleiche teilen sich den Platz.
-  const tablePos = useMemo(() => {
-    const out = new Map<string, number>();
-    const pool = rows
-      .filter((r) => r.active && r.points != null)
-      .sort((a, b) => (b.points ?? 0) - (a.points ?? 0));
-    pool.forEach((r, i) => {
-      const prev = pool[i - 1];
-      out.set(r.id, prev && prev.points === r.points ? out.get(prev.id)! : i + 1);
-    });
-    return out;
-  }, [rows]);
+  const tablePos = useMemo(() => tablePositions(rows), [rows]);
   // Bei Sortierung nach Punkten entspricht die Zeilennummer bereits dem Platz.
   const showTablePos = sort.key !== "points" && tablePos.size > 1;
 

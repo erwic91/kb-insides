@@ -2,9 +2,15 @@
 
 import { useRef, useState } from "react";
 import { createSupabaseBrowserClient } from "../../lib/supabase/browser";
+import { safeNextPath } from "../../lib/security/redirects";
 
 type Mode = "magic" | "password";
 type Status = "idle" | "working" | "sent" | "error";
+
+/** Ziel nach dem Login (`?next=…`, nur interne Pfade), sonst /connect. */
+function nextPath(): string {
+  return safeNextPath(new URLSearchParams(window.location.search).get("next"));
+}
 
 const inputStyle = {
   padding: "10px 12px",
@@ -46,6 +52,8 @@ export default function LoginPage() {
     setStatus("working");
     setMsg("");
     const supabase = createSupabaseBrowserClient();
+    // Ziel für /auth/confirm merken — 15 Minuten, nur auf diesem Pfad.
+    document.cookie = `lm_next=${encodeURIComponent(nextPath())}; path=/auth; max-age=900; samesite=lax`;
     const emailRedirectTo = `${window.location.origin}/auth/confirm`;
     const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo } });
     if (error) {
@@ -74,7 +82,7 @@ export default function LoginPage() {
       return;
     }
     // Volle Navigation, damit der Server die frischen Session-Cookies sieht.
-    window.location.assign("/connect");
+    window.location.assign(nextPath());
   }
 
   async function signUp() {
@@ -94,7 +102,7 @@ export default function LoginPage() {
       return;
     }
     if (data.session) {
-      window.location.assign("/connect");
+      window.location.assign(nextPath());
       return;
     }
     // Keine Session → E-Mail-Bestätigung ist aktiv.
