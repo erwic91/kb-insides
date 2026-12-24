@@ -14,6 +14,7 @@ import { politeDelay } from "../kickbase/http";
 import { parseLeagueIds } from "../env";
 import { parseRanking } from "./ranking";
 import { parseTransfers, type TransferRow } from "./transfers";
+import { mvDayAt } from "../compute/mvDay";
 import { parseLeaguesSelection } from "./leaguesSelection";
 import { parseMarket } from "./market";
 import { reconstructCash } from "../compute/reconstruct";
@@ -36,6 +37,7 @@ import {
   upsertPlayerMvDaily,
   getBuyTransfersMissingMvLeague,
   getLatestTransferTsByManager,
+  getMvDailyValues,
   updateTransferMvAtTime,
   getSquadPlayerIds,
   getMvDailyDatesByPlayer,
@@ -278,8 +280,21 @@ async function backfillOverpay(
   cap = 40,
 ): Promise<void> {
   // Liga-weit (alle Manager), jüngste Käufe zuerst — Basis fürs Panik-Barometer.
-  const missing = await getBuyTransfersMissingMvLeague(leagueId, cap);
-  if (missing.length === 0) return;
+  const open = await getBuyTransfersMissingMvLeague(leagueId, 200);
+  if (open.length === 0) return;
+
+  // Erst die eigenen Tageswerte nutzen (kein Kickbase-Aufruf), die Kurve nur für
+  // den Rest holen.
+  const daily = await getMvDailyValues(
+    leagueId,
+    open.map((t) => ({ playerId: t.player_id, day: mvDayAt(t.ts) })),
+  );
+  const missing: typeof open = [];
+  for (const t of open) {
+    const mv = daily.get(`${t.player_id}:${mvDayAt(t.ts)}`);
+    if (mv != null) await updateTransferMvAtTime(leagueId, t.id, mv);
+    else if (missing.length < cap) missing.push(t);
+  }
 
   const curves = new Map<string, { d: number; mv: number }[]>();
   for (const t of missing) {
@@ -298,7 +313,7 @@ async function backfillOverpay(
     }
     const pts = curves.get(t.player_id) ?? [];
     if (pts.length === 0) continue;
-    const targetDay = Math.floor(Date.parse(t.ts) / EPOCH_DAY_MS);
+    const targetDay = Date.parse(mvDayAt(t.ts)) / EPOCH_DAY_MS;
     let mv: number | null = null;
     for (const p of pts) {
       if (p.d <= targetDay) mv = p.mv;

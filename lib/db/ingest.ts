@@ -1,6 +1,7 @@
 import { getServiceClient } from "./client";
 import type { LeagueRow, ManagerRow, SnapshotRow } from "../ingest/ranking";
 import type { TransferRow } from "../ingest/transfers";
+import { fetchAllRows } from "./paging";
 import type { LeagueSelectionRow } from "../ingest/leaguesSelection";
 import type { PlayerRow, MarketLogRow, PlayerMvRow } from "../ingest/market";
 
@@ -249,13 +250,19 @@ export async function getBuyTransfersMissingMv(
  */
 export async function getLatestTransferTsByManager(leagueId: string): Promise<Map<string, string>> {
   const supabase = getServiceClient();
-  const { data } = await supabase
-    .from("transfers")
-    .select("ts, to_manager, from_manager")
-    .eq("league_id", leagueId)
-    .not("ts", "is", null);
+  // Alle Seiten lesen: mit nur 1000 Zeilen läge der „jüngste" Transfer in großen
+  // Ligen Wochen zurück, und jeder Lauf lüde alles seitdem erneut.
+  const data = await fetchAllRows<Record<string, unknown>>((from, to) =>
+    supabase
+      .from("transfers")
+      .select("ts, to_manager, from_manager")
+      .eq("league_id", leagueId)
+      .not("ts", "is", null)
+      .order("id", { ascending: true })
+      .range(from, to),
+  );
   const out = new Map<string, string>();
-  for (const r of data ?? []) {
+  for (const r of data) {
     const ts = r.ts as string;
     for (const mid of [r.to_manager as string | null, r.from_manager as string | null]) {
       if (!mid) continue;
@@ -293,6 +300,30 @@ export async function getBuyTransfersMissingMvLeague(
   }));
 }
 
+/**
+ * Gespeicherte Tages-Marktwerte zu bestimmten Spieler-Tagen, Schlüssel
+ * `player_id:YYYY-MM-DD`. Damit braucht das Nachtragen meist keinen Kickbase-Aufruf.
+ */
+export async function getMvDailyValues(
+  leagueId: string,
+  wanted: { playerId: string; day: string }[],
+): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  const supabase = getServiceClient();
+  const byDay = new Map<string, string[]>();
+  for (const w of wanted) byDay.set(w.day, [...(byDay.get(w.day) ?? []), w.playerId]);
+  for (const [day, playerIds] of byDay) {
+    const { data } = await supabase
+      .from("player_mv_daily")
+      .select("player_id, market_value")
+      .eq("league_id", leagueId)
+      .eq("snap_date", day)
+      .in("player_id", [...new Set(playerIds)]);
+    for (const r of data ?? []) out.set(`${r.player_id}:${day}`, r.market_value as number);
+  }
+  return out;
+}
+
 /** Setzt den Marktwert zum Transferzeitpunkt (Overpay-Basis). */
 export async function updateTransferMvAtTime(
   leagueId: string,
@@ -300,11 +331,12 @@ export async function updateTransferMvAtTime(
   mv: number,
 ): Promise<void> {
   const supabase = getServiceClient();
-  await supabase
+  const { error } = await supabase
     .from("transfers")
     .update({ mv_at_time: mv })
     .eq("league_id", leagueId)
     .eq("id", id);
+  if (error) throw new Error(`mv_at_time setzen fehlgeschlagen: ${error.message}`);
 }
 
 export async function upsertTransfers(transfers: TransferRow[]): Promise<void> {

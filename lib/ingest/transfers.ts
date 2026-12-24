@@ -57,8 +57,9 @@ export async function paginateTransfers(
  *
  * Die API liefert KEINE Transfer-ID, deshalb wird ein stabiler synthetischer
  * Schlüssel gebildet (`mid:pi:dt:tty`) — idempotent bei Mehrfachläufen.
- * Marktwert zum Transferzeitpunkt (`mv_at_time`, Overpay-Basis) ist in dieser
- * Antwort nicht enthalten → null (wird später aus der MV-Historie ergänzt).
+ * Der Marktwert zum Transferzeitpunkt (`mv_at_time`, Overpay-Basis) fehlt in
+ * dieser Antwort und wird später nachgetragen. Er darf hier NICHT als null
+ * mitgegeben werden: Der Upsert würde nachgetragene Werte wieder löschen.
  */
 
 export type Direction = "buy" | "sell";
@@ -72,7 +73,6 @@ export interface TransferRow {
   direction: Direction;
   ts: string;
   price: number;
-  mv_at_time: number | null;
 }
 
 export function parseTransfers(
@@ -94,7 +94,6 @@ export function parseTransfers(
       direction,
       ts: t.dt,
       price: t.trp,
-      mv_at_time: null,
     };
   });
 }

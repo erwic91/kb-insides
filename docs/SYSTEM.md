@@ -217,6 +217,10 @@ Historie ab Startzeitpunkt laden"** (Voll-Backfill für neu verbundene Ligen).
   Backfill, Voll-Pool-Marktwert, externe News und **Startelf-Wahrscheinlichkeit
   gestaffelt** (stalest zuerst, gedeckelt).
 - **Spieltagsbonus-Cron** (dienstags abends): friert die Bonuspunkte ein.
+- **Marktwert am Kauftag** (`transfers.mv_at_time`, Basis für Overpay und
+  Panik-Barometer): wird nachts nachgetragen, zuerst aus `player_mv_daily`, sonst
+  aus der Kickbase-Kurve. Bis 22 Uhr deutscher Zeit zählt der Wert vom Vortag. Der
+  Transfer-Import fasst dieses Feld nie an.
 - **Drosselung:** Mindestabstand (~500 ms) zwischen Requests, Backoff bei
   429/5xx, sofortiger Abbruch bei 403 (Sperrsignal).
 - **Tages-Snapshots werden nur nachts geschrieben** (nach dem MW-Update), damit

@@ -44,6 +44,10 @@ describe("parseTransfers", () => {
     expect(sell?.to_manager).toBeNull();
   });
 
+  it("gibt den Marktwert am Kauftag nicht mit (Upsert würde ihn sonst löschen)", () => {
+    for (const r of rows) expect(r).not.toHaveProperty("mv_at_time");
+  });
+
   it("bildet stabile, eindeutige IDs (idempotent)", () => {
     const ids = new Set(rows.map((r) => r.id));
     expect(ids.size).toBe(rows.length);
