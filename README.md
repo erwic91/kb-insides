@@ -141,8 +141,7 @@ per Backfill nachgeholt.
 - [x] **M4b** — Multi-Liga: `/selection`-Ingest (`lib/ingest/leaguesSelection.ts`)
   füllt **alle** Ligen des Nutzers → der Liga-Switch hat jetzt echte Optionen.
 - [x] **M6** — Markt-Ingest (`lib/ingest/market.ts` → players/market_log/player_mv),
-  Marktradar (Jetzt-am-Markt, Overpay-vs-MV, Favoriten via localStorage,
-  Kadenz-Regler) und Spieler-Detail (MV-Verlauf, ligaweite Besitzhistorie).
+  Marktradar (Jetzt-am-Markt, Overpay-vs-MV, Scouting-Liste) und Spieler-Detail (MV-Verlauf, ligaweite Besitzhistorie).
 - [x] **M7** — Cron (`vercel.json`, tägl. 05:00 UTC), `CRON_SECRET`-Schutz,
   Backfill-/Collect-Trigger und Betriebs-Runbook (Abschnitt „Deployment & Betrieb").
 - [x] **Discovery-Capture** — Live-Lauf ausgewertet: Paginierung = `start`-Offset

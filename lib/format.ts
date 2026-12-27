@@ -36,6 +36,34 @@ export function pct(n: number | null | undefined, digits = 0): string {
   return `${(n * 100).toLocaleString(DE, { minimumFractionDigits: digits, maximumFractionDigits: digits })} %`;
 }
 
+/** ISO-Zeitstempel → „So., 27.12., 18:40" (deutsche Zeit, auch auf dem Server). */
+export function dayTime(ts: string | null | undefined): string {
+  if (!ts) return "—";
+  const d = new Date(ts);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleString(DE, {
+    timeZone: "Europe/Berlin",
+    weekday: "short",
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+/** ISO-Zeitstempel → „So., 27.12." (deutsche Zeit). */
+export function weekday(ts: string | null | undefined): string {
+  if (!ts) return "—";
+  const d = new Date(ts);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString(DE, {
+    timeZone: "Europe/Berlin",
+    weekday: "short",
+    day: "2-digit",
+    month: "2-digit",
+  });
+}
+
 /** ISO-Zeitstempel → „14.12.2025". */
 export function date(ts: string | null | undefined): string {
   if (!ts) return "—";

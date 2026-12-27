@@ -29,6 +29,7 @@ import {
   upsertTransfers,
   upsertPlayers,
   upsertMarketLog,
+  closeEndedListings,
   upsertPlayerMv,
   upsertCalibration,
   markIsMe,
@@ -53,6 +54,7 @@ import {
 } from "../db/connections";
 import type { PlayerRow } from "./market";
 import { syncExternalInjuries } from "./externalNews";
+import { syncKickbaseScouting } from "./scouting";
 import { syncMarketPool } from "./marketPool";
 import { syncLineupProb } from "./lineupProb";
 import { snapshotManagerMetrics } from "./managerMetrics";
@@ -243,13 +245,16 @@ async function collectLeagueWide(
     let marketCount = 0;
     try {
       const market = await fetchMarket(leagueId, { token });
-      const parsed = parseMarket(market, leagueId, new Date().toISOString());
+      const observedAt = new Date().toISOString();
+      const parsed = parseMarket(market, leagueId, observedAt);
       await upsertPlayers(parsed.players);
       await upsertMarketLog(parsed.marketLog);
+      await closeEndedListings(leagueId, observedAt);
       await upsertPlayerMv(parsed.playerMv);
       marketCount = parsed.marketLog.length;
-    } catch {
-      // Markt-Fehler isolieren.
+    } catch (e) {
+      // Markt-Fehler isolieren, aber sichtbar machen.
+      warn(`markt: ${(e as Error).message}`);
     }
 
     return {
@@ -484,6 +489,8 @@ export async function runCollect(): Promise<{ leagues: LeagueIngestResult[] }> {
       // /me/budget-Fehler pro Nutzer isolieren.
     }
     await politeDelay();
+    await syncKickbaseScouting(t.userId, t.leagueId, t.token);
+    await politeDelay();
   }
 
   // Externe Ausfälle (api-football) einmal pro Lauf, mit Freshness-Guard.
@@ -556,6 +563,7 @@ export async function runCollectForUser(
         r.budgetError = (e as Error).message;
       }
     }
+    await syncKickbaseScouting(userId, l.leagueId, token);
     // Marktwert-Tageshistorie des EIGENEN Kaders lückenlos machen (frisch geholte
     // Spieler haben sonst Löcher → falsche „Entwicklung seit gestern"). Nur der
     // eigene Kader (~15 Spieler) und nur bei echter Lücke → im Normalfall 0

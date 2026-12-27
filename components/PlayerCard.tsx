@@ -5,6 +5,7 @@ import type { PlayerCard as CardData } from "../lib/db/queries";
 import { eur, eurFull, eurSigned, num, pct, date } from "../lib/format";
 import PlayerMvChart from "./PlayerMvChart";
 import LineupProbIcon from "./LineupProbIcon";
+import ScoutStar from "./ScoutStar";
 
 const PROB_LABEL: Record<number, string> = {
   1: "Startelf sicher",
@@ -58,7 +59,9 @@ export default function PlayerCard({ data, leagueId }: { data: CardData; leagueI
       {/* Kopf */}
       <div className="pc-head">
         <div>
-          <h2 className="pc-name">{data.name}</h2>
+          <h2 className="pc-name">
+            {data.name} <ScoutStar leagueId={leagueId} playerId={data.id} on={data.scouted} />
+          </h2>
           <div className="pc-sub">
             {[data.position, data.team ? `Team ${data.team}` : null].filter(Boolean).join(" · ") || "—"}
           </div>

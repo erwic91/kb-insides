@@ -5,11 +5,13 @@ import {
   getPanicBarometers,
   getMarketPotential,
   getManagerTable,
+  getScouting,
   PANIC_WINDOWS,
 } from "../../lib/db/queries";
 import { computeAutoTargets } from "../../lib/compute/autotargets";
 import { eur } from "../../lib/format";
 import MarketRadar from "../../components/MarketRadar";
+import ScoutingList from "../../components/ScoutingList";
 import PanicBarometer from "../../components/PanicBarometer";
 import MarketPotential from "../../components/MarketPotential";
 import Kaufrechner from "../../components/Kaufrechner";
@@ -42,11 +44,12 @@ export default async function MarktPage({
     );
   }
 
-  const { listings, advice } = await getBidAdvisor(league);
-  const [panic, potential, mgrTable] = await Promise.all([
+  const { listings, advice, suggestions } = await getBidAdvisor(league);
+  const [panic, potential, mgrTable, scouting] = await Promise.all([
     getPanicBarometers(league),
     getMarketPotential(league),
     getManagerTable(league),
+    getScouting(league, listings),
   ]);
   const showBids = league.startBudget > 0;
   const me = mgrTable.rows.find((r) => r.isMe);
@@ -79,6 +82,8 @@ export default async function MarktPage({
           </p>
         </div>
       </div>
+
+      <ScoutingList entries={scouting} leagueId={league.id} />
 
       <div className="g-2" style={{ marginBottom: 16 }}>
         <PanicBarometer
@@ -134,6 +139,8 @@ export default async function MarktPage({
       <MarketRadar
         listings={listings}
         advice={adviceObj}
+        suggestions={Object.fromEntries(suggestions)}
+        scouted={scouting.map((e) => e.playerId)}
         showBids={showBids}
         leagueId={league.id}
       />

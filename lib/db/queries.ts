@@ -11,6 +11,9 @@ import { buildIncomeModel, type ManagerFin, type IncomeMode, type OwnAnchorInput
 import { loginBonusSinceReset } from "../compute/loginBonus";
 import { getAdjustmentSums } from "./adjustments";
 import { computeBidAdvice, type BidAdvice } from "../compute/bidadvisor";
+import { suggestBid, type BidSuggestion, type LeagueBuy } from "../compute/bidSuggestion";
+import { buildReturnEvents, forecastReturn, type ReturnForecast } from "../compute/returnForecast";
+import { getScoutingIds } from "./scouting";
 import { START_BUDGET } from "../compute/constants";
 import { pickMvAnchorDay } from "../compute/mvAnchor";
 import { currentSnapshotRows, normalizeEmptySquad } from "../compute/currentSnapshots";
@@ -841,7 +844,10 @@ export interface MarketListing {
   price: number | null;
   offeredBy: string | null;
   offeredByName: string | null;
-  expiry: string | null;
+  /** Beginn des Angebots. */
+  start: string | null;
+  /** Ende des Angebots; null = Kickbase hat keine Restzeit geliefert. */
+  end: string | null;
   /** Marktwert-Trend: 1 = steigend, 2 = fallend, null = unbekannt. */
   trend: number | null;
 }
@@ -849,15 +855,18 @@ export interface MarketListing {
 export async function getMarket(league: LeagueLite): Promise<MarketListing[]> {
   const supabase = await getReadClient();
   if (!supabase) return [];
-  const { data, error } = await supabase
+  const { data: all, error } = await supabase
     .from("market_log")
     .select(
-      "player_id, price, market_value, offered_by, offered_by_name, expiry_ts, on_market, trend",
+      "player_id, price, market_value, offered_by, offered_by_name, expiry_ts, ends_at, on_market, trend",
     )
     .eq("league_id", league.id)
     .eq("on_market", true)
     .order("market_value", { ascending: false });
-  if (error || !data) return [];
+  if (error || !all) return [];
+  // Zwischen zwei Läufen abgelaufene Angebote sofort ausblenden.
+  const now = Date.now();
+  const data = all.filter((r) => r.ends_at == null || Date.parse(r.ends_at as string) > now);
 
   const ids = [...new Set(data.map((r) => r.player_id as string))];
   const players = new Map<string, { name?: string; position?: string; team?: string }>();
@@ -886,7 +895,8 @@ export async function getMarket(league: LeagueLite): Promise<MarketListing[]> {
       price: (r.price as number) ?? null,
       offeredBy: (r.offered_by as string) ?? null,
       offeredByName: (r.offered_by_name as string) ?? null,
-      expiry: (r.expiry_ts as string) ?? null,
+      start: (r.expiry_ts as string) ?? null,
+      end: (r.ends_at as string) ?? null,
       trend: (r.trend as number) ?? null,
     };
   });
@@ -1396,6 +1406,7 @@ export async function getOverpay(league: LeagueLite, managerId: string): Promise
     .eq("league_id", league.id)
     .eq("to_manager", managerId)
     .eq("direction", "buy")
+    .gt("price", 0) // 0 € = zugeloster Startkader, kein Kauf
     .not("mv_at_time", "is", null);
   let total = 0;
   let count = 0;
@@ -1524,6 +1535,7 @@ export async function getPanicBarometers(
       .select("id, player_id, to_manager, price, mv_at_time, ts")
       .eq("league_id", league.id)
       .eq("direction", "buy")
+      .gt("price", 0) // 0 € = zugeloster Startkader, kein Kauf
       .not("mv_at_time", "is", null)
       .gte("ts", sinceIso)
       .order("ts", { ascending: false })
@@ -1645,10 +1657,15 @@ export async function getMarketPotential(league: LeagueLite): Promise<MarketPote
  */
 export async function getBidAdvisor(
   league: LeagueLite,
-): Promise<{ listings: MarketListing[]; advice: Map<string, BidAdvice> }> {
-  const [{ rows }, listings] = await Promise.all([
+): Promise<{
+  listings: MarketListing[];
+  advice: Map<string, BidAdvice>;
+  suggestions: Map<string, BidSuggestion>;
+}> {
+  const [{ rows }, listings, buys] = await Promise.all([
     getManagerTable(league),
     getMarket(league),
+    getLeagueBuys(league),
   ]);
   const advice = computeBidAdvice(
     rows.map((r) => ({ id: r.id, name: r.name, isMe: r.isMe, maxBid: r.maxBid })),
@@ -1658,7 +1675,137 @@ export async function getBidAdvisor(
       offeredBy: l.offeredBy,
     })),
   );
-  return { listings, advice };
+  const suggestions = new Map<string, BidSuggestion>();
+  for (const l of listings) {
+    const a = advice.get(l.playerId);
+    const s = suggestBid(buys, {
+      marketValue: l.marketValue,
+      floor: l.price,
+      myMaxBid: a?.myMaxBid ?? null,
+      topRivalMaxBid: a?.topRivalMaxBid ?? null,
+    });
+    if (s) suggestions.set(l.playerId, s);
+  }
+  return { listings, advice, suggestions };
+}
+
+/** Echte Käufe der laufenden Runde mit Marktwert am Kauftag. */
+async function getLeagueBuys(league: LeagueLite): Promise<LeagueBuy[]> {
+  const supabase = await getReadClient();
+  if (!supabase) return [];
+  const data = await fetchAllRows<Record<string, unknown>>((from, to) =>
+    supabase
+      .from("transfers")
+      .select("id, price, mv_at_time")
+      .eq("league_id", league.id)
+      .eq("direction", "buy")
+      .gt("price", 0)
+      .gt("mv_at_time", 0)
+      .gte("ts", league.trackingSince ?? "1970-01-01")
+      .order("id", { ascending: true })
+      .range(from, to),
+  );
+  return data.map((r) => ({ price: r.price as number, marketValue: r.mv_at_time as number }));
+}
+
+// ---------- Scouting-Liste ----------
+
+export interface ScoutingEntry {
+  playerId: string;
+  playerName: string;
+  position: string | null;
+  /** Gerade am Markt? */
+  listing: { end: string | null; offeredByName: string | null } | null;
+  holder: { managerId: string; managerName: string } | null;
+  /** Nur für freie Spieler ohne Angebot; null = in dieser Runde noch nie am Markt. */
+  forecast: ReturnForecast | null;
+}
+
+/** Eigene Scouting-Liste mit Marktstatus, Besitzer oder Rückkehr-Prognose. */
+export async function getScouting(
+  league: LeagueLite,
+  market: MarketListing[],
+): Promise<ScoutingEntry[]> {
+  const supabase = await getReadClient();
+  const ids = await getScoutingIds(league.id);
+  if (!supabase || ids.length === 0) return [];
+  const since = league.trackingSince ?? "1970-01-01";
+
+  const [players, squad, managers, listings, trades] = await Promise.all([
+    supabase.from("players").select("id, name, position").in("id", ids),
+    supabase
+      .from("squad_players")
+      .select("player_id, manager_id")
+      .eq("league_id", league.id)
+      .in("player_id", ids),
+    supabase.from("managers").select("id, name").eq("league_id", league.id),
+    fetchAllRows<Record<string, unknown>>((from, to) =>
+      supabase
+        .from("market_log")
+        .select("player_id, expiry_ts, on_market")
+        .eq("league_id", league.id)
+        .is("offered_by", null)
+        .gte("expiry_ts", since)
+        .order("expiry_ts", { ascending: true })
+        .order("player_id", { ascending: true })
+        .range(from, to),
+    ),
+    fetchAllRows<Record<string, unknown>>((from, to) =>
+      supabase
+        .from("transfers")
+        .select("id, player_id, direction, ts")
+        .eq("league_id", league.id)
+        .gte("ts", since)
+        .order("id", { ascending: true })
+        .range(from, to),
+    ),
+  ]);
+
+  const events = buildReturnEvents(
+    listings.map((r) => ({
+      playerId: r.player_id as string,
+      start: r.expiry_ts as string,
+      live: Boolean(r.on_market),
+    })),
+    trades.map((r) => ({
+      playerId: r.player_id as string,
+      direction: r.direction as Direction,
+      ts: r.ts as string,
+    })),
+  );
+  const firstListing = listings[0]?.expiry_ts as string | undefined;
+  const round = league.trackingSince ?? firstListing;
+  const opts = { now: Date.now(), roundStart: round ? Date.parse(round) : null };
+
+  const pmap = new Map((players.data ?? []).map((p) => [p.id as string, p]));
+  const holders = new Map(
+    (squad.data ?? []).map((s) => [s.player_id as string, s.manager_id as string]),
+  );
+  const mnames = new Map((managers.data ?? []).map((m) => [m.id as string, m.name as string]));
+  const live = new Map(market.map((l) => [l.playerId, l]));
+
+  const entries = ids.map((id): ScoutingEntry => {
+    const l = live.get(id);
+    const managerId = holders.get(id);
+    return {
+      playerId: id,
+      playerName: (pmap.get(id)?.name as string) ?? `#${id}`,
+      position: (pmap.get(id)?.position as string) ?? null,
+      listing: l ? { end: l.end, offeredByName: l.offeredByName } : null,
+      holder: managerId ? { managerId, managerName: mnames.get(managerId) ?? managerId } : null,
+      forecast: l || managerId ? null : forecastReturn(id, events, opts),
+    };
+  });
+  // Am Markt zuerst (bald endende oben), dann nach frühester Rückkehr, Rest zuletzt.
+  const key = (e: ScoutingEntry) =>
+    e.listing
+      ? `0${e.listing.end ?? "9"}`
+      : e.holder
+        ? "3"
+        : e.forecast
+          ? `1${e.forecast.earliest}`
+          : "2";
+  return entries.sort((a, b) => key(a).localeCompare(key(b)));
 }
 
 export interface PlayerHolder {
@@ -1875,6 +2022,8 @@ export interface PlayerCard {
   bidders: { managerId: string; managerName: string; maxBid: number; canAfford: boolean }[];
   /** Externe Ausfall-Meldung (api-football), falls vorhanden. */
   injury: { type: string | null; reason: string | null; fixtureDate: string | null } | null;
+  /** Auf der eigenen Scouting-Liste? */
+  scouted: boolean;
 }
 
 /**
@@ -2049,6 +2198,7 @@ export async function getPlayerCard(
     transferCount: detail?.transfers.length ?? 0,
     bidders,
     injury,
+    scouted: (await getScoutingIds(league.id)).includes(playerId),
   };
 }
 
@@ -2152,6 +2302,7 @@ export async function getOverpayByManager(league: LeagueLite): Promise<OverpayBy
       .select("id, to_manager, price, mv_at_time")
       .eq("league_id", league.id)
       .eq("direction", "buy")
+      .gt("price", 0) // 0 € = zugeloster Startkader, kein Kauf
       .order("id", { ascending: true })
       .range(from, to),
   );

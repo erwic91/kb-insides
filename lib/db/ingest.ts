@@ -393,6 +393,18 @@ export async function upsertMarketLog(rows: MarketLogRow[]): Promise<void> {
   if (error) throw new Error(`market_log upsert fehlgeschlagen: ${error.message}`);
 }
 
+/** Angebote, die im Lauf `observedAt` nicht mehr dabei waren, sind beendet. */
+export async function closeEndedListings(leagueId: string, observedAt: string): Promise<void> {
+  const supabase = getServiceClient();
+  const { error } = await supabase
+    .from("market_log")
+    .update({ on_market: false })
+    .eq("league_id", leagueId)
+    .eq("on_market", true)
+    .lt("ts", observedAt);
+  if (error) throw new Error(`Angebote beenden fehlgeschlagen: ${error.message}`);
+}
+
 export async function upsertPlayerMv(rows: PlayerMvRow[]): Promise<void> {
   if (rows.length === 0) return;
   const supabase = getServiceClient();

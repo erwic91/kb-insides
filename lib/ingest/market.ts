@@ -3,7 +3,9 @@ import { MarketSchema, type Market } from "../kickbase/schemas";
 /**
  * M6 — Markt-Ingest (reine Transformation). Aus `/v4/leagues/{lid}/market`:
  *  - players:    Stammdaten der gelisteten Spieler (id, name, team, pos)
- *  - marketLog:  je Listing eine Zeile (Identität = Ablauf `dt`) → Prognose-Log
+ *  - marketLog:  je Listing eine Zeile (Identität = Beginn `dt`) → Prognose-Log.
+ *    Die Spalte `expiry_ts` heißt historisch so, enthält aber den BEGINN; das
+ *    Ende steht in `ends_at` (Beobachtungszeit + Restsekunden `exs`).
  *  - playerMv:   Marktwert-Beobachtung am aktuellen Spieltag
  *
  * Der Anbieter (`u`) steht im Log als beobachtender Kontext nicht drin (das
@@ -29,6 +31,7 @@ export interface MarketLogRow {
   league_id: string;
   player_id: string;
   expiry_ts: string;
+  ends_at: string | null;
   ts: string;
   day: number | null;
   on_market: boolean;
@@ -73,11 +76,15 @@ export function parseMarket(
       position: it.pos != null ? (POSITIONS[it.pos] ?? String(it.pos)) : null,
     });
 
-    // Listing-Identität = Ablaufzeitpunkt `dt`. Fehlt er, Beobachtungszeit nutzen.
+    // Listing-Identität = Beginn `dt`. Fehlt er, Beobachtungszeit nutzen.
     marketLog.push({
       league_id: leagueId,
       player_id: it.i,
       expiry_ts: it.dt ?? observedAt,
+      ends_at:
+        it.exs != null && it.exs > 0
+          ? new Date(Date.parse(observedAt) + it.exs * 1000).toISOString()
+          : null,
       ts: observedAt,
       day,
       on_market: true,

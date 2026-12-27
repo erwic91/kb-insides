@@ -7,6 +7,7 @@ import {
   TransfersSchema,
   LeaguesSelectionSchema,
   MarketSchema,
+  ScoutedPlayersSchema,
   ManagerDashboardSchema,
   SquadSchema,
   PlayerMarketValueSchema,
@@ -17,6 +18,7 @@ import {
   type Transfers,
   type LeaguesSelection,
   type Market,
+  type ScoutedPlayers,
   type ManagerDashboard,
   type Squad,
   type PlayerMarketValue,
@@ -161,6 +163,18 @@ export async function fetchTeamProfile(
     opts,
   );
   return TeamProfileSchema.parse(raw);
+}
+
+/**
+ * `/v4/leagues/{lid}/scoutedplayers` — eigene Scouting-Liste. NUR LESEN: Ein
+ * DELETE auf diesen Pfad ohne Spieler-ID leert die ganze Liste.
+ */
+export async function fetchScoutedPlayers(
+  leagueId: string,
+  opts: EndpointOptions,
+): Promise<ScoutedPlayers> {
+  const raw = await kbFetch<unknown>(`/v4/leagues/${leagueId}/scoutedplayers`, opts);
+  return ScoutedPlayersSchema.parse(raw);
 }
 
 /** `/v4/leagues/{lid}/market` — aktuelles Marktangebot. */

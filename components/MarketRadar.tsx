@@ -1,38 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import type { MarketListing } from "../lib/db/queries";
 import type { BidAdvice } from "../lib/compute/bidadvisor";
-import { eur, eurFull, date } from "../lib/format";
-
-const FAV_KEY = "kbinsides:favorites";
-
-function useFavorites(): [Set<string>, (id: string) => void] {
-  const [favs, setFavs] = useState<Set<string>>(new Set());
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem(FAV_KEY);
-      if (raw) setFavs(new Set(JSON.parse(raw) as string[]));
-    } catch {
-      /* ignore */
-    }
-  }, []);
-  const toggle = (id: string) => {
-    setFavs((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      try {
-        localStorage.setItem(FAV_KEY, JSON.stringify([...next]));
-      } catch {
-        /* ignore */
-      }
-      return next;
-    });
-  };
-  return [favs, toggle];
-}
+import type { BidSuggestion } from "../lib/compute/bidSuggestion";
+import { eur, eurFull, dayTime } from "../lib/format";
+import ScoutStar from "./ScoutStar";
 
 /** Preis vs. Marktwert in Prozent (Overpay-Indikator). */
 function priceVsMv(price: number | null, mv: number | null): { text: string; cls: string } {
@@ -68,20 +42,56 @@ function bidTip(a: BidAdvice | undefined): { text: string; cls: string; title?: 
   }
 }
 
+/** „bis So., 27.12., 18:40" — ohne gelieferte Restzeit der Beginn des Angebots. */
+function runtime(l: MarketListing): string {
+  return l.end ? `bis ${dayTime(l.end)}` : `seit ${dayTime(l.start)}`;
+}
+
+/** Gebotsvorschlag (knapp/sicher) plus Hinweis auf den stärksten Gegner. */
+function BidCell({ s, a }: { s: BidSuggestion | undefined; a: BidAdvice | undefined }) {
+  const tip = bidTip(a);
+  if (!s || a?.verdict === "free" || a?.verdict === "tooExpensive") {
+    return (
+      <span className={tip.cls} title={tip.title}>
+        {tip.text}
+      </span>
+    );
+  }
+  const line = (label: string, amount: number, ok: boolean) => (
+    <span className={ok ? undefined : "muted"} title={ok ? undefined : "Über deinem Maximalgebot"}>
+      <span className="bid-k">{label}</span> {eur(amount)}
+      {ok ? "" : " (über Limit)"}
+    </span>
+  );
+  return (
+    <span className="bid-cell">
+      {line("knapp", s.close, s.closeAffordable)}
+      {s.safe > s.close && line("sicher", s.safe, s.safeAffordable)}
+      <span className={`sm ${tip.cls}`} title={tip.title}>
+        {s.beatsAll ? "schlägt jeden Gegner" : `Gegner max. ${eur(a?.topRivalMaxBid)}`}
+      </span>
+    </span>
+  );
+}
+
 export default function MarketRadar({
   listings,
   advice,
+  suggestions,
+  scouted,
   showBids,
   leagueId,
 }: {
   listings: MarketListing[];
   advice: Record<string, BidAdvice>;
+  suggestions: Record<string, BidSuggestion>;
+  /** Spieler-IDs der eigenen Scouting-Liste. */
+  scouted: string[];
   showBids: boolean;
   leagueId: string;
 }) {
-  const [favs, toggle] = useFavorites();
+  const favs = new Set(scouted);
   const [onlyFavs, setOnlyFavs] = useState(false);
-  const [cadence, setCadence] = useState(14);
 
   const rows = onlyFavs ? listings.filter((l) => favs.has(l.playerId)) : listings;
 
@@ -95,31 +105,18 @@ export default function MarketRadar({
               checked={onlyFavs}
               onChange={(e) => setOnlyFavs(e.target.checked)}
             />
-            Nur Favoriten ({favs.size})
+            Nur Scouting-Liste
           </label>
-          <div style={{ display: "flex", gap: 10, alignItems: "center", flex: 1, minWidth: 220 }}>
-            <span className="muted">Kadenz</span>
-            <input
-              type="range"
-              min={3}
-              max={30}
-              value={cadence}
-              onChange={(e) => setCadence(Number(e.target.value))}
-              style={{ flex: 1 }}
-            />
-            <span style={{ width: 54, textAlign: "right" }}>{cadence} Tage</span>
-          </div>
         </div>
         <p className="note" style={{ marginTop: 10, marginBottom: 0 }}>
-          „Jetzt am Markt" ist exakt.{" "}
           {showBids
-            ? "Gebots-Tipp = höchstes konkurrierendes Maximalgebot (aus der Kontorekonstruktion). Freie Bahn heißt: dir kann keiner gefährlich werden."
-            : "Der Gebots-Tipp erscheint, sobald Start-Budget/Reset gesetzt sind (dann sind die Max-Gebote belastbar)."}
+            ? "Gebotsvorschlag aus den bisherigen Käufen dieser Liga bei ähnlichem Marktwert: „Knapp“ hätte bei etwa jedem zweiten Kauf gereicht, „sicher“ bei etwa 7 von 10. Unterlegene Gebote zeigt Kickbase nicht, es bleibt eine Schätzung. Ohne Vorschlag gibt es noch zu wenig Käufe."
+            : "Der Gebotsvorschlag erscheint, sobald Start-Budget und Reset gesetzt sind."}
         </p>
       </div>
 
       <div className="table-wrap desktop-only">
-        <table className="data">
+        <table className="data market-table">
           <thead>
             <tr>
               <th className="l" style={{ width: 34 }} />
@@ -128,32 +125,19 @@ export default function MarketRadar({
               <th>Marktwert</th>
               <th>Preis</th>
               <th>vs. MV</th>
-              {showBids && <th className="l">Gebots-Tipp</th>}
+              {showBids && <th className="l">Gebotsvorschlag</th>}
               <th className="l">Anbieter</th>
-              <th className="l">Läuft ab</th>
+              <th className="l">Laufzeit</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((l) => {
               const cmp = priceVsMv(l.price, l.marketValue);
               const isFav = favs.has(l.playerId);
-              const tip = showBids ? bidTip(advice[l.playerId]) : null;
               return (
-                <tr key={l.playerId}>
+                <tr key={`${l.playerId}:${l.start}`}>
                   <td className="l">
-                    <button
-                      onClick={() => toggle(l.playerId)}
-                      title={isFav ? "Favorit entfernen" : "Als Favorit merken"}
-                      style={{
-                        background: "none",
-                        border: "none",
-                        cursor: "pointer",
-                        fontSize: 16,
-                        color: isFav ? "var(--warn)" : "var(--mute)",
-                      }}
-                    >
-                      {isFav ? "★" : "☆"}
-                    </button>
+                    <ScoutStar leagueId={leagueId} playerId={l.playerId} on={isFav} />
                   </td>
                   <td className="l">
                     <Link href={`/player/${l.playerId}?league=${encodeURIComponent(leagueId)}`}>
@@ -164,13 +148,13 @@ export default function MarketRadar({
                   <td title={eurFull(l.marketValue)}>{eur(l.marketValue)}</td>
                   <td title={eurFull(l.price)}>{eur(l.price)}</td>
                   <td className={cmp.cls}>{cmp.text}</td>
-                  {tip && (
-                    <td className={`l ${tip.cls}`} title={tip.title}>
-                      {tip.text}
+                  {showBids && (
+                    <td className="l">
+                      <BidCell s={suggestions[l.playerId]} a={advice[l.playerId]} />
                     </td>
                   )}
                   <td className="l">{l.offeredByName ?? "Kickbase"}</td>
-                  <td className="l muted">{date(l.expiry)}</td>
+                  <td className="l muted">{runtime(l)}</td>
                 </tr>
               );
             })}
@@ -178,7 +162,7 @@ export default function MarketRadar({
               <tr>
                 <td colSpan={showBids ? 9 : 8} className="l muted" style={{ padding: 24 }}>
                   {onlyFavs
-                    ? "Keine Favoriten am Markt."
+                    ? "Niemand von deiner Scouting-Liste ist am Markt."
                     : "Aktuell niemand am Markt (oder Collector noch nicht gelaufen)."}
                 </td>
               </tr>
@@ -192,18 +176,10 @@ export default function MarketRadar({
         {rows.map((l) => {
           const cmp = priceVsMv(l.price, l.marketValue);
           const isFav = favs.has(l.playerId);
-          const tip = showBids ? bidTip(advice[l.playerId]) : null;
           return (
-            <li key={l.playerId} className="dc-card">
+            <li key={`${l.playerId}:${l.start}`} className="dc-card">
               <div className="dc-head">
-                <button
-                  onClick={() => toggle(l.playerId)}
-                  className="dc-fav"
-                  aria-label={isFav ? "Favorit entfernen" : "Als Favorit merken"}
-                  style={{ color: isFav ? "var(--warn)" : "var(--mute)" }}
-                >
-                  {isFav ? "★" : "☆"}
-                </button>
+                <ScoutStar leagueId={leagueId} playerId={l.playerId} on={isFav} />
                 <Link
                   href={`/player/${l.playerId}?league=${encodeURIComponent(leagueId)}`}
                   className="dc-title linklike"
@@ -226,17 +202,19 @@ export default function MarketRadar({
                   <span className={`dc-v ${cmp.cls}`}>{cmp.text}</span>
                 </div>
               </div>
-              {tip && (
+              {showBids && (
                 <div className="dc-kv one">
                   <div>
-                    <span className="dc-k">Gebots-Tipp</span>
-                    <span className={`dc-v ${tip.cls}`} title={tip.title}>{tip.text}</span>
+                    <span className="dc-k">Gebotsvorschlag</span>
+                    <span className="dc-v">
+                      <BidCell s={suggestions[l.playerId]} a={advice[l.playerId]} />
+                    </span>
                   </div>
                 </div>
               )}
               <div className="dc-foot">
                 <span>{l.offeredByName ?? "Kickbase"}</span>
-                <span className="muted">Läuft ab {date(l.expiry)}</span>
+                <span className="muted">{runtime(l)}</span>
               </div>
             </li>
           );
@@ -244,7 +222,7 @@ export default function MarketRadar({
         {rows.length === 0 && (
           <li className="muted" style={{ padding: 8 }}>
             {onlyFavs
-              ? "Keine Favoriten am Markt."
+              ? "Niemand von deiner Scouting-Liste ist am Markt."
               : "Aktuell niemand am Markt (oder Collector noch nicht gelaufen)."}
           </li>
         )}

@@ -31,6 +31,16 @@ describe("parseMarket", () => {
     expect(baku?.expiry_ts).toBe("2026-05-16T12:24:28Z");
   });
 
+  it("berechnet das Angebotsende aus der Restzeit", () => {
+    const one = parseMarket(
+      { it: [{ i: "1", dt: "2026-07-26T08:00:00Z", exs: 3600 }, { i: "2" }] },
+      "6847281",
+      OBSERVED,
+    );
+    expect(one.marketLog[0]!.ends_at).toBe("2026-07-27T09:00:00.000Z");
+    expect(one.marketLog[1]!.ends_at).toBeNull();
+  });
+
   it("baut Spielernamen aus Vor- und Nachname und mappt die Position", () => {
     const friedl = r.players.find((p) => p.id === "1996");
     expect(friedl?.name).toBe("Marco Friedl");

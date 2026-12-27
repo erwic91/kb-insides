@@ -174,7 +174,8 @@ export const MarketItemSchema = z
     mv: z.number().optional(), // Marktwert
     prc: z.number().optional(), // Preis / Angebotspreis
     mvt: z.number().optional(), // Marktwert-Trend (1 steigt, 2 fällt)
-    dt: z.string().optional(), // Ablauf des Listings (Listing-Identität)
+    dt: z.string().optional(), // BEGINN des Angebots (Listing-Identität)
+    exs: z.coerce.number().nullish(), // Sekunden bis zum Ablauf
     u: z
       .object({ i: z.string(), n: z.string().optional() })
       .passthrough()
@@ -192,6 +193,12 @@ export const MarketSchema = z
   })
   .passthrough();
 export type Market = z.infer<typeof MarketSchema>;
+
+/** Antwort von `/v4/leagues/{lid}/scoutedplayers` — die Kickbase-Scouting-Liste. */
+export const ScoutedPlayersSchema = z
+  .object({ it: z.array(z.object({ pi: z.coerce.string() }).passthrough()) })
+  .passthrough();
+export type ScoutedPlayers = z.infer<typeof ScoutedPlayersSchema>;
 
 /**
  * Ein Marktwert-Punkt (`it[]`) aus

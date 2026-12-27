@@ -139,7 +139,15 @@ Rangliste aller aktiven Manager (Punkte, Kaderwert, Serie).
   Verlaufs-Sparkline** (rollierendes 3-Tage-Fenster).
 - **Markt-Potenzial:** freier Bundesliga-Marktwert (Voll-Pool − in der Liga
   gebundener Kaderwert) vs. Kaufkraft (Σ Kontostände), inkl. Deckungsgrad.
-- **MarketRadar:** aktuelle Angebote mit Restzeit, Filter, Kaufberatung.
+- **MarketRadar:** aktuelle Angebote mit Laufzeit, Filter und Gebotsvorschlag.
+- **Gebotsvorschlag** (`lib/compute/bidSuggestion.ts`): Median („knapp") und oberes
+  Viertel („sicher") der Aufschläge der 20 Käufe mit ähnlichstem Marktwert seit dem
+  Reset, höchstens „stärkster Gegner + 1 €". Unter 8 Vergleichskäufen kein Vorschlag.
+- **Scouting-Liste** (`scouting_list`, je Nutzer und Liga): eigene Sterne plus die
+  nur gelesene Kickbase-Liste. Freie Spieler bekommen eine **Rückkehr-Prognose**
+  (`lib/compute/returnForecast.ts`): „frühestens" sofort, „meist bis" erst ab
+  5 Wochen Rundendauer und 10 Rückkehrern. Daten vor dem Reset zählen nicht,
+  weil Kickbase dann neu mischt.
 
 ### 4.4 News
 
@@ -242,6 +250,7 @@ Historie ab Startzeitpunkt laden"** (Voll-Backfill für neu verbundene Ligen).
 | `manager_tv_daily` | je Manager & Tag: Kaderwert, **Konto (rekonstr.)**, Punkte |
 | `manager_bonus_points` | eingefrorene Spieltags-Bonuspunkte |
 | `market_pool` | Voll-Pool-Marktwert je Bundesliga-Team |
+| `scouting_list` | Scouting-Liste je Nutzer und Liga (Schreiben nur serverseitig) |
 | `market_log` / `user_budget` / `adjustments` / `hidden_managers` / `external_injuries` / `calibration` | Markt, exakter eigener Kontostand, Korrekturen, ausgeblendete Manager, externe News, Kalibrierung |
 
 Historie wird **nie** gelöscht (Ausnahmen: aktueller Kaderbestand wird je Lauf

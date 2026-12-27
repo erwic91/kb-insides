@@ -2647,3 +2647,74 @@ summary,
     padding-bottom: calc(32px + env(safe-area-inset-bottom));
   }
 }
+
+/* ---------- Scouting-Liste & Gebotsvorschlag ---------- */
+.scout-star {
+  position: relative;
+  flex: none;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--mute);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.scout-star.on {
+  color: var(--warn);
+}
+.scout-err {
+  position: absolute;
+  top: 0;
+  right: 2px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--loss);
+}
+.scout-row {
+  align-items: center;
+  gap: 6px;
+  justify-content: flex-start;
+}
+.scout-name {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.scout-status {
+  display: flex;
+  flex: 0 1 auto;
+  max-width: 58%;
+  flex-direction: column;
+  gap: 2px;
+  text-align: right;
+}
+.scout-hot {
+  color: var(--signal);
+  font-weight: 600;
+}
+.bid-cell {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.bid-k {
+  display: inline-block;
+  min-width: 46px;
+  color: var(--mute);
+  font-weight: 400;
+}
+@media (max-width: 700px) {
+  .scout-star {
+    min-width: 40px;
+    min-height: 40px;
+  }
+}
+.market-table td:not(.l),
+.bid-cell > span {
+  white-space: nowrap;
+}
+.dc-kv + .dc-kv {
+  margin-top: 8px;
+}
