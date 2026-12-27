@@ -51,14 +51,14 @@ jobs:
               sleep 5
               xcrun simctl io "$geraet" screenshot "bilder/$1.png" 2> /dev/null
               build/bild_lesen "bilder/$1.png" > gelesen.txt
-              if grep -q "$2" gelesen.txt; then echo "== $1"; cat gelesen.txt; return 0; fi
+              if grep -qi "$2" gelesen.txt; then echo "== $1"; cat gelesen.txt; return 0; fi
             done
             echo "== $1: '$2' nicht gefunden"; cat gelesen.txt; return 1
           }
 
           xcrun simctl launch "$geraet" $app
           erwarte anmeldung "Registrieren"
-          if grep -q "Magic" gelesen.txt; then echo "Magic-Link darf in der App nicht erscheinen"; exit 1; fi
+          if grep -qi "Magic" gelesen.txt; then echo "Magic-Link darf in der App nicht erscheinen"; exit 1; fi
           SIMCTL_CHILD_START_URL=https://127.0.0.1:9/ xcrun simctl launch --terminate-running-process "$geraet" $app
           erwarte offline "Erneut versuchen"
       - uses: actions/upload-artifact@v6
