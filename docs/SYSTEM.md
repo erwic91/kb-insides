@@ -236,6 +236,11 @@ Historie ab Startzeitpunkt laden"** (Voll-Backfill für neu verbundene Ligen).
 
 ---
 
+### iPhone-App
+`ios/` enthält eine schlanke native Hülle um die Website (Startbild, Neuladen durch
+Herunterziehen, Hinweis ohne Verbindung, fremde Links in Safari). In der App gibt es nur die
+Anmeldung mit Passwort. Bauen und Hochladen zu TestFlight: `ios/README.md`.
+
 ## 6. Datenmodell (Auszug)
 
 | Tabelle | Inhalt |

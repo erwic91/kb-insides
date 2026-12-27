@@ -1,0 +1,24 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 77;
+	objects = {
+		0F2067F44F1E4629886E7414 = {isa = PBXFileSystemSynchronizedRootGroup; path = App; sourceTree = "<group>";};
+		9EC3C31B6C624129B6C66FB0 = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>";};
+		8DAEB61AA92E48489ABF729F = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Ligamonitor.app; sourceTree = BUILT_PRODUCTS_DIR;};
+		28193640329C49DB92C68A3E = {isa = PBXGroup; children = (8DAEB61AA92E48489ABF729F); name = Products; sourceTree = "<group>";};
+		6F3578686D9146398E227E11 = {isa = PBXGroup; children = (0F2067F44F1E4629886E7414, 9EC3C31B6C624129B6C66FB0, 28193640329C49DB92C68A3E); sourceTree = "<group>";};
+		3A930D757522464B9B7D0E3F = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+		E984E96FD76149179E05AEC1 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+		24E828BCA70B41908FBF00BD = {isa = XCBuildConfiguration; buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; CLANG_ENABLE_MODULES = YES; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SDKROOT = iphoneos; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = 1; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; MARKETING_VERSION = 1.0; ENABLE_USER_SCRIPT_SANDBOXING = YES; DEVELOPMENT_LANGUAGE = de; SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; ONLY_ACTIVE_ARCH = YES; ENABLE_TESTABILITY = YES; DEBUG_INFORMATION_FORMAT = dwarf;}; name = Debug;};
+		AD380D23CFA84C86B1E403E4 = {isa = XCBuildConfiguration; buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; CLANG_ENABLE_MODULES = YES; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SDKROOT = iphoneos; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = 1; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; MARKETING_VERSION = 1.0; ENABLE_USER_SCRIPT_SANDBOXING = YES; DEVELOPMENT_LANGUAGE = de; SWIFT_COMPILATION_MODE = wholemodule; DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym"; VALIDATE_PRODUCT = YES;}; name = Release;};
+		DA414DC633C2434FA28C4CFD = {isa = XCConfigurationList; buildConfigurations = (24E828BCA70B41908FBF00BD, AD380D23CFA84C86B1E403E4); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
+		6876DF90DFA44590B45026B3 = {isa = XCBuildConfiguration; buildSettings = {PRODUCT_BUNDLE_IDENTIFIER = de.ericwicker.ligamonitor; PRODUCT_NAME = Ligamonitor; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = Info.plist; INFOPLIST_KEY_CFBundleDisplayName = Ligamonitor; INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO; INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait; ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";}; name = Debug;};
+		9F12D142AD9D4198857A3C1E = {isa = XCBuildConfiguration; buildSettings = {PRODUCT_BUNDLE_IDENTIFIER = de.ericwicker.ligamonitor; PRODUCT_NAME = Ligamonitor; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = Info.plist; INFOPLIST_KEY_CFBundleDisplayName = Ligamonitor; INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO; INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait; ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";}; name = Release;};
+		A6F772F26539489F8B55BA7F = {isa = XCConfigurationList; buildConfigurations = (6876DF90DFA44590B45026B3, 9F12D142AD9D4198857A3C1E); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
+		E5FD743188AB498EAC80E1C3 = {isa = PBXNativeTarget; buildConfigurationList = A6F772F26539489F8B55BA7F; buildPhases = (3A930D757522464B9B7D0E3F, E984E96FD76149179E05AEC1); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (0F2067F44F1E4629886E7414); name = Ligamonitor; productName = Ligamonitor; productReference = 8DAEB61AA92E48489ABF729F; productType = "com.apple.product-type.application";};
+		2DE021CAF52342C8B991F133 = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 2700;}; buildConfigurationList = DA414DC633C2434FA28C4CFD; developmentRegion = de; hasScannedForEncodings = 0; knownRegions = (de, Base); mainGroup = 6F3578686D9146398E227E11; preferredProjectObjectVersion = 77; productRefGroup = 28193640329C49DB92C68A3E; projectDirPath = ""; projectRoot = ""; targets = (E5FD743188AB498EAC80E1C3);};
+	};
+	rootObject = 2DE021CAF52342C8B991F133;
+}

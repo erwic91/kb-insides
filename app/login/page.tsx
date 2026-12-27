@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createSupabaseBrowserClient } from "../../lib/supabase/browser";
 import { safeNextPath } from "../../lib/security/redirects";
 
@@ -17,7 +17,7 @@ const inputStyle = {
   border: "1px solid var(--line)",
   borderRadius: 3,
   fontFamily: "var(--body)",
-  fontSize: 14,
+  fontSize: 16, // iOS zoomt bei Feldern < 16 px hinein
 } as const;
 
 export default function LoginPage() {
@@ -26,6 +26,11 @@ export default function LoginPage() {
   const [status, setStatus] = useState<Status>("idle");
   const [msg, setMsg] = useState("");
   const pwFormRef = useRef<HTMLFormElement>(null);
+
+  // iPhone-App (ios/): Der Link aus der E-Mail öffnet Safari statt der App,
+  // dort gibt es deshalb nur die Anmeldung mit Passwort.
+  const [inApp, setInApp] = useState(false);
+  useEffect(() => setInApp(navigator.userAgent.includes("LigamonitorApp/")), []);
 
   const working = status === "working";
 
@@ -120,12 +125,14 @@ export default function LoginPage() {
         <p className="sub">
           {mode === "magic"
             ? "Anmeldung per Magic-Link — kein Passwort nötig."
-            : "Anmeldung mit E-Mail & Passwort (Testweg)."}
+            : inApp
+              ? "Anmeldung mit E-Mail & Passwort."
+              : "Anmeldung mit E-Mail & Passwort (Testweg)."}
         </p>
       </div>
 
       <div className="card card-pad" style={{ maxWidth: 460 }}>
-        <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
+        <div style={{ display: inApp ? "none" : "flex", gap: 8, marginBottom: 16 }}>
           <button
             className="btn"
             style={mode === "password" ? undefined : { opacity: 0.6 }}
