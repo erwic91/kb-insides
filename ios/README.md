@@ -5,7 +5,7 @@ Zeigt `https://kb-insides.vercel.app` bildschirmfüllend. Alle Funktionen kommen
 - `App/Webansicht.swift`: Webansicht, Neuladen durch Herunterziehen, Hinweis ohne Verbindung, fremde Links in Safari.
 - `App/AppStart.swift`, `Info.plist`: Start und Startbildschirm.
 - `Ligamonitor.xcodeproj`: braucht Xcode 16 oder neuer. Neue Dateien in `App` erscheinen von selbst.
-- `.github/workflows/ios.yml`: baut jede Änderung und startet sie im Simulator.
+- `.github/workflows/ios.yml`: baut jede Änderung, startet sie im Simulator und prüft den Text auf dem Bildschirm.
 
 Die Website erkennt die App am Zusatz `LigamonitorApp/` im User-Agent.
 

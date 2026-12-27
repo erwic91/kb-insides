@@ -22,7 +22,7 @@ jobs:
       run:
         working-directory: ios
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Für Geräte bauen (Release)
         run: |
           xcodebuild -version
@@ -34,22 +34,34 @@ jobs:
           xcodebuild build -quiet -project Ligamonitor.xcodeproj -scheme Ligamonitor \
             -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
             SWIFT_TREAT_WARNINGS_AS_ERRORS=YES
-      - name: Starten und Bilder aufnehmen
+      - name: Starten und Bildschirm prüfen
         run: |
           app=de.ericwicker.ligamonitor
           geraet=$(xcrun simctl list devices available | grep -E '^ +iPhone' | head -1 | grep -oE '[0-9A-F-]{36}')
-          xcrun simctl boot "$geraet"
-          xcrun simctl bootstatus "$geraet"
-          xcrun simctl install "$geraet" build/Build/Products/Debug-iphonesimulator/Ligamonitor.app
           mkdir -p bilder
+          swiftc -o build/bild_lesen Werkzeuge/bild_lesen.swift &
+          xcrun simctl boot "$geraet"
+          xcrun simctl bootstatus "$geraet" > /dev/null
+          wait
+          xcrun simctl install "$geraet" build/Build/Products/Debug-iphonesimulator/Ligamonitor.app
+
+          # erwarte <Bildname> <Text>: wartet, bis der Text auf dem Bildschirm steht
+          erwarte() {
+            for _ in $(seq 1 20); do
+              sleep 5
+              xcrun simctl io "$geraet" screenshot "bilder/$1.png" 2> /dev/null
+              build/bild_lesen "bilder/$1.png" > gelesen.txt
+              if grep -q "$2" gelesen.txt; then echo "== $1"; cat gelesen.txt; return 0; fi
+            done
+            echo "== $1: '$2' nicht gefunden"; cat gelesen.txt; return 1
+          }
+
           xcrun simctl launch "$geraet" $app
-          sleep 25
-          xcrun simctl io "$geraet" screenshot bilder/start.png
+          erwarte anmeldung "Registrieren"
+          if grep -q "Magic" gelesen.txt; then echo "Magic-Link darf in der App nicht erscheinen"; exit 1; fi
           SIMCTL_CHILD_START_URL=https://127.0.0.1:9/ xcrun simctl launch --terminate-running-process "$geraet" $app
-          sleep 10
-          xcrun simctl io "$geraet" screenshot bilder/offline.png
-          xcrun simctl spawn "$geraet" launchctl list | grep "$app"
-      - uses: actions/upload-artifact@v4
+          erwarte offline "Erneut versuchen"
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: bilder
